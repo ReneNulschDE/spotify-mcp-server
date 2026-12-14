@@ -7,23 +7,23 @@ A lightweight [Model Context Protocol (MCP)](https://modelcontextprotocol.io) se
 
 Built by Marcel Marais · [Differentiated](https://differentiated.io) · [LinkedIn](https://www.linkedin.com/in/marcelmarais1/) · [X](https://x.com/marcelmarais)
 
-> [!NOTE]
-> **This is a fork** of [marcelmarais/spotify-mcp-server](https://github.com/marcelmarais/spotify-mcp-server), maintained by [ReneNulschDE](https://github.com/ReneNulschDE). It tracks upstream `main` and adds:
+> [!WARNING]
+> **Personal fork, not for general use.** This repository is a private working copy of [marcelmarais/spotify-mcp-server](https://github.com/marcelmarais/spotify-mcp-server) for my own setup. It is not maintained for others, may be rebased or force-pushed at any time, and gets no support or security updates. **Do not use it as a base** — use the [upstream repository](https://github.com/marcelmarais/spotify-mcp-server) instead.
+>
+> Differences from upstream, for my own reference:
 >
 > - **Podcasts:** `getSavedShows` (podcasts you follow) and `getShowEpisodes`
-> - **PKCE sign-in:** `clientSecret` is optional; without it no secret is stored on disk ([details](#spotify-api-configuration))
-> - **Album library fix:** `saveOrRemoveAlbumForUser` and `checkUsersSavedAlbums` use `/me/library`, since Spotify's February 2026 migration retired `/me/albums` (it answered 403)
-> - **Open upstream pull requests, merged here:**
->   [#113](https://github.com/marcelmarais/spotify-mcp-server/pull/113) dependency updates,
->   [#116](https://github.com/marcelmarais/spotify-mcp-server/pull/116) `replacePlaylistItems`,
->   [#117](https://github.com/marcelmarais/spotify-mcp-server/pull/117) client-side [rate limiter](#rate-limiting),
->   [#118](https://github.com/marcelmarais/spotify-mcp-server/pull/118) library and player tools,
->   [#119](https://github.com/marcelmarais/spotify-mcp-server/pull/119) auto-paginating and bulk tools,
->   [#120](https://github.com/marcelmarais/spotify-mcp-server/pull/120) retries on 429 and gateway errors,
->   [#121](https://github.com/marcelmarais/spotify-mcp-server/pull/121) playlist names instead of IDs,
->   [#127](https://github.com/marcelmarais/spotify-mcp-server/pull/127) cross-spawn update
->
-> To pull in new upstream changes: `git remote add upstream https://github.com/marcelmarais/spotify-mcp-server.git` (once), then `git pull upstream main`.
+> - **PKCE sign-in:** `clientSecret` is optional ([details](#spotify-api-configuration))
+> - **Album library fix:** `saveOrRemoveAlbumForUser` and `checkUsersSavedAlbums` use `/me/library` (Spotify's February 2026 migration retired `/me/albums`)
+> - **Unmerged upstream pull requests, applied here:**
+>   [#113](https://github.com/marcelmarais/spotify-mcp-server/pull/113),
+>   [#116](https://github.com/marcelmarais/spotify-mcp-server/pull/116),
+>   [#117](https://github.com/marcelmarais/spotify-mcp-server/pull/117),
+>   [#118](https://github.com/marcelmarais/spotify-mcp-server/pull/118),
+>   [#119](https://github.com/marcelmarais/spotify-mcp-server/pull/119),
+>   [#120](https://github.com/marcelmarais/spotify-mcp-server/pull/120),
+>   [#121](https://github.com/marcelmarais/spotify-mcp-server/pull/121),
+>   [#127](https://github.com/marcelmarais/spotify-mcp-server/pull/127)
 
 <details>
 <summary>Contents</summary>
@@ -403,7 +403,7 @@ Large ID lists are accepted by `saveTracksToLibrary`, `removeUsersSavedTracks`, 
 ### Installation
 
 ```bash
-git clone https://github.com/ReneNulschDE/spotify-mcp-server.git
+git clone https://github.com/marcelmarais/spotify-mcp-server.git
 cd spotify-mcp-server
 npm ci
 npm run build
