@@ -649,7 +649,11 @@ export async function authorizeSpotify(): Promise<void> {
         }
 
         try {
-          const tokens = await exchangeCodeForToken(code, config, pkce?.verifier);
+          const tokens = await exchangeCodeForToken(
+            code,
+            config,
+            pkce?.verifier,
+          );
 
           config.accessToken = tokens.access_token;
           config.refreshToken = tokens.refresh_token;
@@ -728,7 +732,11 @@ export async function authorizeSpotify(): Promise<void> {
             throw new Error('No authorization code received');
           }
 
-          const tokens = await exchangeCodeForToken(code, config, pkce?.verifier);
+          const tokens = await exchangeCodeForToken(
+            code,
+            config,
+            pkce?.verifier,
+          );
           config.accessToken = tokens.access_token;
           config.refreshToken = tokens.refresh_token;
           config.expiresAt = Date.now() + tokens.expires_in * 1000;

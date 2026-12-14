@@ -240,7 +240,10 @@ const saveOrRemoveAlbumForUser = defineTool({
         ],
       };
     } catch (error) {
-      return toolError(`${action === 'save' ? 'saving' : 'removing'} albums`, error);
+      return toolError(
+        `${action === 'save' ? 'saving' : 'removing'} albums`,
+        error,
+      );
     }
   },
 });
