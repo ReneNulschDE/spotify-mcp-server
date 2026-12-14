@@ -953,6 +953,118 @@ const getFollowedArtists = defineTool({
   },
 });
 
+interface SavedShowsResponse {
+  items: Array<{ added_at: string; show: SpotifyShow | null }>;
+  total: number;
+}
+
+interface ShowEpisodesResponse {
+  items: Array<SpotifySimplifiedEpisode | null>;
+  total: number;
+}
+
+const getSavedShows = defineTool({
+  name: 'getSavedShows',
+  description:
+    'Get the podcasts (shows) the user follows / has saved in their Spotify library',
+  schema: {
+    limit: z
+      .number()
+      .min(1)
+      .max(50)
+      .optional()
+      .describe('Maximum number of shows to return (1-50)'),
+    offset: z
+      .number()
+      .min(0)
+      .optional()
+      .describe('Offset for pagination (0-based index)'),
+  },
+  handler: async (args, _extra: SpotifyHandlerExtra) => {
+    const { limit = 50, offset = 0 } = args;
+
+    const saved = await spotifyFetch<SavedShowsResponse>('me/shows', {
+      query: { limit, offset },
+    });
+
+    if (saved.items.length === 0) {
+      return {
+        content: [
+          { type: 'text', text: "You don't follow any podcasts on Spotify" },
+        ],
+      };
+    }
+
+    const formatted = saved.items
+      .map((item, i) => {
+        const show = item.show;
+        if (!show) return `${offset + i + 1}. [Unavailable show]`;
+        const added = new Date(item.added_at).toLocaleDateString();
+        return `${offset + i + 1}. "${show.name}" by ${show.publisher} (${show.total_episodes} episodes) - ID: ${show.id} - Added: ${added}`;
+      })
+      .join('\n');
+
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `# Your saved podcasts (${offset + 1}-${offset + saved.items.length} of ${saved.total})\n\n${formatted}`,
+        },
+      ],
+    };
+  },
+});
+
+const getShowEpisodes = defineTool({
+  name: 'getShowEpisodes',
+  description:
+    'Get the episodes of a Spotify podcast (show) by its ID, newest first',
+  schema: {
+    showId: spotifyId.describe('The Spotify ID of the show'),
+    limit: z
+      .number()
+      .min(1)
+      .max(50)
+      .optional()
+      .describe('Maximum number of episodes to return (1-50)'),
+    offset: z
+      .number()
+      .min(0)
+      .optional()
+      .describe('Offset for pagination (0-based index)'),
+  },
+  handler: async (args, _extra: SpotifyHandlerExtra) => {
+    const { showId, limit = 20, offset = 0 } = args;
+
+    const page = await spotifyFetch<ShowEpisodesResponse>(
+      `shows/${showId}/episodes`,
+      { query: { limit, offset, market: 'from_token' } },
+    );
+
+    if (page.items.length === 0) {
+      return {
+        content: [{ type: 'text', text: 'No episodes found for this show' }],
+      };
+    }
+
+    const formatted = page.items
+      .map((ep, i) => {
+        if (!ep) return `${offset + i + 1}. [Unavailable episode]`;
+        return `${offset + i + 1}. "${ep.name}" (${formatDuration(ep.duration_ms)}, ${ep.release_date}) - ID: ${ep.id}`;
+      })
+      .join('\n');
+
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `# Episodes (${offset + 1}-${offset + page.items.length} of ${page.total})\n\n${formatted}`,
+        },
+      ],
+    };
+  },
+});
+
 export const readTools = [
   searchSpotify,
   getNowPlaying,
@@ -966,4 +1078,6 @@ export const readTools = [
   getTopTracks,
   getTopArtists,
   getFollowedArtists,
+  getSavedShows,
+  getShowEpisodes,
 ];

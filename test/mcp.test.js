@@ -13,6 +13,8 @@ export const toolNames = [
   'getMyPlaylists',
   'getPlaylistTracks',
   'getRecentlyPlayed',
+  'getSavedShows',
+  'getShowEpisodes',
   'getUsersSavedTracks',
   'getQueue',
   'getAvailableDevices',
