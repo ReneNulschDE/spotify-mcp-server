@@ -57,7 +57,10 @@ function reportSpotifyTokenRejected(accessToken: string): void {
 
 export interface SpotifyConfig {
   clientId: string;
-  clientSecret: string;
+  // Optional: without a client secret the server uses the Authorization Code
+  // flow with PKCE (no secret on disk). With one, the classic confidential
+  // client flow is kept for existing setups.
+  clientSecret?: string;
   redirectUri: string;
   accessToken?: string;
   refreshToken?: string;
@@ -67,15 +70,15 @@ export interface SpotifyConfig {
 export function loadSpotifyConfig(): SpotifyConfig {
   if (!fs.existsSync(CONFIG_FILE)) {
     throw new Error(
-      `Spotify configuration file not found at ${CONFIG_FILE}. Please create one with clientId, clientSecret, and redirectUri.`,
+      `Spotify configuration file not found at ${CONFIG_FILE}. Please create one with clientId and redirectUri (clientSecret is optional).`,
     );
   }
 
   try {
     const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
-    if (!(config.clientId && config.clientSecret && config.redirectUri)) {
+    if (!(config.clientId && config.redirectUri)) {
       throw new Error(
-        'Spotify configuration must include clientId, clientSecret, and redirectUri.',
+        'Spotify configuration must include clientId and redirectUri.',
       );
     }
     return config;
@@ -406,7 +409,13 @@ export async function createSpotifyApi(): Promise<SpotifyApi> {
     return cachedSpotifyApi;
   }
 
-  // Fallback to client credentials if no user tokens available
+  // Fallback to client credentials if no user tokens available. That flow
+  // needs the client secret; PKCE setups have to sign in first.
+  if (!config.clientSecret) {
+    throw new Error(
+      'No Spotify user token available. Please run "npm run auth" to authenticate.',
+    );
+  }
   cachedSpotifyApi = SpotifyApi.withClientCredentials(
     config.clientId,
     config.clientSecret,
@@ -438,30 +447,55 @@ function base64Encode(str: string): string {
   return Buffer.from(str).toString('base64');
 }
 
+/** PKCE (RFC 7636): random verifier and its S256 challenge. */
+export function createPkcePair(): { verifier: string; challenge: string } {
+  const verifier = crypto.randomBytes(64).toString('base64url');
+  const challenge = crypto
+    .createHash('sha256')
+    .update(verifier)
+    .digest('base64url');
+  return { verifier, challenge };
+}
+
+/**
+ * Token endpoint request for both flows: confidential clients authenticate
+ * with HTTP Basic, PKCE clients send their client_id in the body.
+ */
+function tokenRequest(
+  config: SpotifyConfig,
+  params: URLSearchParams,
+): Promise<Response> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/x-www-form-urlencoded',
+  };
+  if (config.clientSecret) {
+    headers.Authorization = `Basic ${base64Encode(`${config.clientId}:${config.clientSecret}`)}`;
+  } else {
+    params.append('client_id', config.clientId);
+  }
+  return fetch('https://accounts.spotify.com/api/token', {
+    method: 'POST',
+    headers,
+    body: params,
+  });
+}
+
 async function exchangeCodeForToken(
   code: string,
   config: SpotifyConfig,
+  codeVerifier?: string,
 ): Promise<{
   access_token: string;
   refresh_token: string;
   expires_in: number;
 }> {
-  const tokenUrl = 'https://accounts.spotify.com/api/token';
-  const authHeader = `Basic ${base64Encode(`${config.clientId}:${config.clientSecret}`)}`;
-
   const params = new URLSearchParams();
   params.append('grant_type', 'authorization_code');
   params.append('code', code);
   params.append('redirect_uri', config.redirectUri);
+  if (codeVerifier) params.append('code_verifier', codeVerifier);
 
-  const response = await fetch(tokenUrl, {
-    method: 'POST',
-    headers: {
-      Authorization: authHeader,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: params,
-  });
+  const response = await tokenRequest(config, params);
 
   if (!response.ok) {
     const errorData = await response.text();
@@ -483,21 +517,11 @@ async function refreshAccessToken(
     throw new Error('No refresh token available');
   }
 
-  const tokenUrl = 'https://accounts.spotify.com/api/token';
-  const authHeader = `Basic ${base64Encode(`${config.clientId}:${config.clientSecret}`)}`;
-
   const params = new URLSearchParams();
   params.append('grant_type', 'refresh_token');
   params.append('refresh_token', config.refreshToken);
 
-  const response = await fetch(tokenUrl, {
-    method: 'POST',
-    headers: {
-      Authorization: authHeader,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: params,
-  });
+  const response = await tokenRequest(config, params);
 
   if (!response.ok) {
     const errorData = await response.text();
@@ -560,6 +584,9 @@ export async function authorizeSpotify(): Promise<void> {
   const callbackPath = redirectUri.pathname || '/callback';
 
   const state = generateRandomString(16);
+  // Without a client secret the PKCE flow is used; with one, the classic
+  // confidential flow stays unchanged.
+  const pkce = config.clientSecret ? undefined : createPkcePair();
 
   const authParams = new URLSearchParams({
     client_id: config.clientId,
@@ -568,6 +595,9 @@ export async function authorizeSpotify(): Promise<void> {
     scope: SPOTIFY_SCOPES.join(' '),
     state: state,
     show_dialog: 'true',
+    ...(pkce
+      ? { code_challenge_method: 'S256', code_challenge: pkce.challenge }
+      : {}),
   });
 
   const authorizationUrl = `https://accounts.spotify.com/authorize?${authParams.toString()}`;
@@ -619,7 +649,7 @@ export async function authorizeSpotify(): Promise<void> {
         }
 
         try {
-          const tokens = await exchangeCodeForToken(code, config);
+          const tokens = await exchangeCodeForToken(code, config, pkce?.verifier);
 
           config.accessToken = tokens.access_token;
           config.refreshToken = tokens.refresh_token;
@@ -698,7 +728,7 @@ export async function authorizeSpotify(): Promise<void> {
             throw new Error('No authorization code received');
           }
 
-          const tokens = await exchangeCodeForToken(code, config);
+          const tokens = await exchangeCodeForToken(code, config, pkce?.verifier);
           config.accessToken = tokens.access_token;
           config.refreshToken = tokens.refresh_token;
           config.expiresAt = Date.now() + tokens.expires_in * 1000;

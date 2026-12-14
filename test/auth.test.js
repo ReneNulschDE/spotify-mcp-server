@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import test from 'node:test';
 import { createSpotifyApi, spotifyFetch } from '../build/utils.js';
@@ -122,4 +123,55 @@ test('a token refreshed by another process is reused instead of refreshed again'
   });
   mockHttp(t, [{ url: 'me/player/devices', response: { devices: [] } }]);
   assert.deepEqual(await spotifyFetch('me/player/devices'), { devices: [] });
+});
+
+test('without a client secret, refresh uses PKCE (client_id in body, no Basic auth)', async (t) => {
+  const config = mockConfig(t, { clientSecret: undefined, expiresAt: 1 });
+  mockHttp(t, [
+    {
+      url: 'https://accounts.spotify.com/api/token',
+      method: 'POST',
+      authorization: null,
+      form: {
+        grant_type: 'refresh_token',
+        refresh_token: 'test-refresh',
+        client_id: 'test-client',
+      },
+      response: {
+        access_token: 'pkce-access',
+        refresh_token: 'pkce-refresh',
+        expires_in: 3600,
+      },
+    },
+    {
+      url: 'me/player/devices',
+      authorization: 'Bearer pkce-access',
+      response: { devices: [] },
+    },
+  ]);
+  assert.deepEqual(await spotifyFetch('me/player/devices'), { devices: [] });
+  assert.equal(config().clientSecret, undefined);
+  // PKCE refresh tokens rotate; the new one must be stored
+  assert.equal(config().refreshToken, 'pkce-refresh');
+});
+
+test('without a client secret and without tokens, the SDK asks for npm run auth', async (t) => {
+  mockConfig(t, {
+    clientSecret: undefined,
+    accessToken: undefined,
+    refreshToken: undefined,
+    expiresAt: undefined,
+  });
+  await assert.rejects(createSpotifyApi(), /npm run auth/);
+});
+
+test('PKCE pair: S256 challenge of a valid verifier', async () => {
+  const { createPkcePair } = await import('../build/utils.js');
+  const { verifier, challenge } = createPkcePair();
+  assert.match(verifier, /^[A-Za-z0-9_-]{43,128}$/);
+  assert.equal(
+    challenge,
+    crypto.createHash('sha256').update(verifier).digest('base64url'),
+  );
+  assert.notEqual(createPkcePair().verifier, verifier);
 });

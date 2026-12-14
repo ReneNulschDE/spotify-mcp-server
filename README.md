@@ -437,10 +437,11 @@ Then edit the file with your credentials:
 ```json
 {
   "clientId": "your-client-id",
-  "clientSecret": "your-client-secret",
   "redirectUri": "http://127.0.0.1:8888/callback"
 }
 ```
+
+Without a `clientSecret` the server uses the [Authorization Code flow with PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow): no secret is stored on disk, and refresh tokens are rotated on every refresh. If you add `"clientSecret": "your-client-secret"`, the classic confidential client flow is used instead, as in earlier versions. To switch an existing setup to PKCE, remove `clientSecret` from the file and run `npm run auth` once.
 
 ### Authentication Process
 
@@ -465,7 +466,6 @@ npm run auth
 ```json
 {
   "clientId": "your-client-id",
-  "clientSecret": "your-client-secret",
   "redirectUri": "http://localhost:8888/callback",
   "accessToken": "BQAi9Pn...kKQ",
   "refreshToken": "AQDQcj...7w",
