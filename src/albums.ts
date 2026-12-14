@@ -1,8 +1,16 @@
 import type { MaxInt } from '@spotify/web-api-ts-sdk';
 import { z } from 'zod';
-import { defineTool } from './tool.js';
+import { defineTool, toolError } from './tool.js';
 import type { SpotifyHandlerExtra } from './types.js';
-import { formatDuration, handleSpotifyRequest } from './utils.js';
+import { formatDuration, handleSpotifyRequest, spotifyFetch } from './utils.js';
+
+// Spotify's February 2026 API migration retired /me/albums (save, remove,
+// contains) for Development Mode apps; they answer 403. The generic
+// /me/library endpoints take Spotify URIs instead.
+const toAlbumUris = (albumIds: string[]) =>
+  albumIds
+    .map((id) => (id.startsWith('spotify:') ? id : `spotify:album:${id}`))
+    .join(',');
 
 const getAlbums = defineTool({
   name: 'getAlbums',
@@ -215,10 +223,9 @@ const saveOrRemoveAlbumForUser = defineTool({
     }
 
     try {
-      await handleSpotifyRequest(async (spotifyApi) => {
-        return action === 'save'
-          ? await spotifyApi.currentUser.albums.saveAlbums(albumIds)
-          : await spotifyApi.currentUser.albums.removeSavedAlbums(albumIds);
+      await spotifyFetch('me/library', {
+        method: action === 'save' ? 'PUT' : 'DELETE',
+        query: { uris: toAlbumUris(albumIds) },
       });
 
       const actionPastTense = action === 'save' ? 'saved' : 'removed';
@@ -233,16 +240,7 @@ const saveOrRemoveAlbumForUser = defineTool({
         ],
       };
     } catch (error) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `Error ${action === 'save' ? 'saving' : 'removing'} albums: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
-          },
-        ],
-      };
+      return toolError(`${action === 'save' ? 'saving' : 'removing'} albums`, error);
     }
   },
 });
@@ -271,8 +269,8 @@ const checkUsersSavedAlbums = defineTool({
     }
 
     try {
-      const savedStatus = await handleSpotifyRequest(async (spotifyApi) => {
-        return await spotifyApi.currentUser.albums.hasSavedAlbums(albumIds);
+      const savedStatus = await spotifyFetch<boolean[]>('me/library/contains', {
+        query: { uris: toAlbumUris(albumIds) },
       });
 
       const formattedResults = albumIds
@@ -291,16 +289,7 @@ const checkUsersSavedAlbums = defineTool({
         ],
       };
     } catch (error) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `Error checking saved albums: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
-          },
-        ],
-      };
+      return toolError('checking saved albums', error);
     }
   },
 });

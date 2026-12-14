@@ -259,13 +259,34 @@ const cases = [
   {
     name: 'saveOrRemoveAlbumForUser',
     args: { albumIds: ['album1'], action: 'save' },
-    http: [{ url: 'me/albums', method: 'PUT', body: ['album1'] }],
+    http: [
+      {
+        url: 'me/library?uris=spotify%3Aalbum%3Aalbum1',
+        method: 'PUT',
+      },
+    ],
     text: /saved/,
+  },
+  {
+    name: 'saveOrRemoveAlbumForUser',
+    args: { albumIds: ['album1', 'spotify:album:album2'], action: 'remove' },
+    http: [
+      {
+        url: 'me/library?uris=spotify%3Aalbum%3Aalbum1%2Cspotify%3Aalbum%3Aalbum2',
+        method: 'DELETE',
+      },
+    ],
+    text: /removed 2 albums/,
   },
   {
     name: 'checkUsersSavedAlbums',
     args: { albumIds: ['album1'] },
-    http: [{ url: 'me/albums/contains?ids=album1', response: [true] }],
+    http: [
+      {
+        url: 'me/library/contains?uris=spotify%3Aalbum%3Aalbum1',
+        response: [true],
+      },
+    ],
     text: /album1: Saved/,
   },
   {
@@ -752,6 +773,18 @@ for (const [name, args, url, method] of [
     'checkUsersSavedTracks',
     { trackIds: ['track1'] },
     'me/library/contains?uris=spotify%3Atrack%3Atrack1',
+    'GET',
+  ],
+  [
+    'saveOrRemoveAlbumForUser',
+    { albumIds: ['album1'], action: 'save' },
+    'me/library?uris=spotify%3Aalbum%3Aalbum1',
+    'PUT',
+  ],
+  [
+    'checkUsersSavedAlbums',
+    { albumIds: ['album1'] },
+    'me/library/contains?uris=spotify%3Aalbum%3Aalbum1',
     'GET',
   ],
   ['setShuffle', { state: false }, 'me/player/shuffle?state=false', 'PUT'],
