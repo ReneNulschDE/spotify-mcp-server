@@ -1,7 +1,7 @@
 import type { Artist, MaxInt, Page } from '@spotify/web-api-ts-sdk';
 import { z } from 'zod';
 import { playlistIdFrom, playlistParam } from './resolve.js';
-import { defineTool } from './tool.js';
+import { defineTool, spotifyId } from './tool.js';
 import type {
   SpotifyEpisode,
   SpotifyEpisodesResponse,

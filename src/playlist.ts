@@ -223,7 +223,7 @@ const replacePlaylistItems = defineTool({
   description:
     'Replace all items in a playlist with the given tracks (max 100), keeping the same playlist ID, followers and share link',
   schema: {
-    playlistId: spotifyId.describe('The Spotify ID of the playlist'),
+    playlistId: playlistParam,
     trackIds: z
       .array(z.string())
       .max(100)
@@ -232,9 +232,10 @@ const replacePlaylistItems = defineTool({
       ),
   },
   handler: async (args, _extra: SpotifyHandlerExtra) => {
-    const { playlistId, trackIds } = args;
+    const { playlistId: playlistRef, trackIds } = args;
 
     try {
+      const playlistId = await playlistIdFrom(playlistRef);
       const uris = trackIds.map((id) =>
         id.startsWith('spotify:') ? id : `spotify:track:${id}`,
       );

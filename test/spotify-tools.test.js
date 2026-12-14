@@ -322,12 +322,12 @@ const cases = [
   {
     name: 'replacePlaylistItems',
     args: {
-      playlistId: 'playlist1',
+      playlistId: 'RRRRRRRRRRRRRRRRRRRRRR',
       trackIds: ['track1', 'spotify:track:track2'],
     },
     http: [
       {
-        url: 'playlists/playlist1/items',
+        url: 'playlists/RRRRRRRRRRRRRRRRRRRRRR/items',
         method: 'PUT',
         body: { uris: ['spotify:track:track1', 'spotify:track:track2'] },
         response: { snapshot_id: 'snapshot2' },
@@ -337,10 +337,10 @@ const cases = [
   },
   {
     name: 'replacePlaylistItems',
-    args: { playlistId: 'playlist1', trackIds: [] },
+    args: { playlistId: 'RRRRRRRRRRRRRRRRRRRRRR', trackIds: [] },
     http: [
       {
-        url: 'playlists/playlist1/items',
+        url: 'playlists/RRRRRRRRRRRRRRRRRRRRRR/items',
         method: 'PUT',
         body: { uris: [] },
         response: { snapshot_id: 'snapshot3' },
