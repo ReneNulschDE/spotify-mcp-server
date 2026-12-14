@@ -7,14 +7,33 @@ A lightweight [Model Context Protocol (MCP)](https://modelcontextprotocol.io) se
 
 Built by Marcel Marais · [Differentiated](https://differentiated.io) · [LinkedIn](https://www.linkedin.com/in/marcelmarais1/) · [X](https://x.com/marcelmarais)
 
+> [!NOTE]
+> **This is a fork** of [marcelmarais/spotify-mcp-server](https://github.com/marcelmarais/spotify-mcp-server), maintained by [ReneNulschDE](https://github.com/ReneNulschDE). It tracks upstream `main` and adds:
+>
+> - **Podcasts:** `getSavedShows` (podcasts you follow) and `getShowEpisodes`
+> - **PKCE sign-in:** `clientSecret` is optional; without it no secret is stored on disk ([details](#spotify-api-configuration))
+> - **Album library fix:** `saveOrRemoveAlbumForUser` and `checkUsersSavedAlbums` use `/me/library`, since Spotify's February 2026 migration retired `/me/albums` (it answered 403)
+> - **Open upstream pull requests, merged here:**
+>   [#113](https://github.com/marcelmarais/spotify-mcp-server/pull/113) dependency updates,
+>   [#116](https://github.com/marcelmarais/spotify-mcp-server/pull/116) `replacePlaylistItems`,
+>   [#117](https://github.com/marcelmarais/spotify-mcp-server/pull/117) client-side [rate limiter](#rate-limiting),
+>   [#118](https://github.com/marcelmarais/spotify-mcp-server/pull/118) library and player tools,
+>   [#119](https://github.com/marcelmarais/spotify-mcp-server/pull/119) auto-paginating and bulk tools,
+>   [#120](https://github.com/marcelmarais/spotify-mcp-server/pull/120) retries on 429 and gateway errors,
+>   [#121](https://github.com/marcelmarais/spotify-mcp-server/pull/121) playlist names instead of IDs,
+>   [#127](https://github.com/marcelmarais/spotify-mcp-server/pull/127) cross-spawn update
+>
+> To pull in new upstream changes: `git remote add upstream https://github.com/marcelmarais/spotify-mcp-server.git` (once), then `git pull upstream main`.
+
 <details>
 <summary>Contents</summary>
 
 - [Example Interactions](#example-interactions)
 - [Tools](#tools)
   - [Read Operations](#read-operations)
-  - [Album Operations](#album-operations)
   - [Play / Create Operations](#play--create-operations)
+  - [Bulk and Workflow Operations](#bulk-and-workflow-operations)
+  - [Album Operations](#album-operations)
   - [Playlist Operations](#playlist-operations)
 - [Setup](#setup)
   - [Prerequisites](#prerequisites)
@@ -23,6 +42,7 @@ Built by Marcel Marais · [Differentiated](https://differentiated.io) · [Linked
   - [Spotify API Configuration](#spotify-api-configuration)
   - [Authentication Process](#authentication-process)
 - [Integrating with Claude Desktop, Cursor, and VsCode (Cline)](#integrating-with-claude-desktop-and-cursor)
+  - [Rate limiting](#rate-limiting)
   - [Streamable HTTP](#streamable-http)
   - [OAuth (MCPHub and other OAuth-capable clients)](#oauth-mcphub-and-other-oauth-capable-clients)
   - [Docker (recommended for MCPHub)](#docker-recommended-for-mcphub)
@@ -34,6 +54,8 @@ Built by Marcel Marais · [Differentiated](https://differentiated.io) · [Linked
 - _"Create a Taylor Swift / Slipknot fusion playlist"_
 - _"Copy all the techno tracks from my workout playlist to my work playlist"_
 - _"Turn the volume down a bit"_
+- _"Which podcasts do I follow, and what's new in Lage der Nation?"_
+- _"Move all my liked songs by Daft Punk into the playlist 'French Touch'"_
 
 ## Tools
 
@@ -381,7 +403,7 @@ Large ID lists are accepted by `saveTracksToLibrary`, `removeUsersSavedTracks`, 
 ### Installation
 
 ```bash
-git clone https://github.com/marcelmarais/spotify-mcp-server.git
+git clone https://github.com/ReneNulschDE/spotify-mcp-server.git
 cd spotify-mcp-server
 npm ci
 npm run build
@@ -395,9 +417,10 @@ npm run build
 4. Fill in the app name and description
 5. Accept the Terms of Service and click "Create"
 6. In your new app's dashboard, you'll see your **Client ID**
-7. Click "Show Client Secret" to reveal your **Client Secret**
-8. Click "Edit Settings" and add a Redirect URI (e.g., `http://127.0.0.1:8888/callback`)
-9. Save your changes
+7. Click "Edit Settings" and add a Redirect URI (e.g., `http://127.0.0.1:8888/callback`)
+8. Save your changes
+
+The **Client Secret** is not needed: without it, the server signs in with PKCE. Only copy it ("Show Client Secret") if you want the classic confidential client flow.
 
 ### Spotify API Configuration
 
@@ -455,18 +478,20 @@ npm run auth
 
 ## Integrating with Claude Desktop, Cursor, and VsCode [Via Cline model extension](https://marketplace.visualstudio.com/items/?itemName=saoudrizwan.claude-dev)
 
-To use your MCP server with Claude Desktop, add it to your Claude configuration:
+To use your MCP server with Claude Desktop, add it to your Claude configuration (Settings → Developer → Edit Config, i.e. `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS):
 
 ```json
 {
   "mcpServers": {
     "spotify": {
-      "command": "node",
-      "args": ["spotify-mcp-server/build/index.js"]
+      "command": "/opt/homebrew/bin/node",
+      "args": ["/Users/you/projects/spotify-mcp-server/build/index.js"]
     }
   }
 }
 ```
+
+Use absolute paths for both: Claude Desktop does not load your shell's `PATH`, so a plain `"node"` often isn't found or resolves to an older Node.js than the required version. `which node` shows the path. After changing the configuration, or after `npm run build`, quit Claude Desktop completely (⌘Q) and start it again; closing the window keeps the old server process running.
 
 For Cursor, go to the MCP tab in `Cursor Settings` (command + shift + J). Add a server with this command:
 
